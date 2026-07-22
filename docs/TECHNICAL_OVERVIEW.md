@@ -531,8 +531,77 @@ layer — the fastest way to isolate an agent/graph/MCP issue.
 - **Run state is fully in-memory and ephemeral** — a backend restart loses every in-flight/completed
   run's trace (though anything written to the DB, like an actual loan account, persists).
 - **No production cross-origin auth story beyond Bearer tokens** — this works cleanly for the
-  planned two-separate-Cloud-Run-services deployment precisely because it avoids cookies, but there
-  is no refresh-token rotation, no logout-everywhere, no password reset flow.
-- **Deployment has not happened yet** — everything above describes a fully-functional local system;
-  `infra/README.md`/`docs/PLAN.md` describe the intended two-Cloud-Run-service target, but no GCP
-  project/deploy has been carried out as of this document.
+  two-separate-Cloud-Run-services deployment precisely because it avoids cookies, but there is no
+  refresh-token rotation, no logout-everywhere, no password reset flow.
+- **Login accounts don't survive a redeploy** — see §16 below. This is a real, current limitation
+  of the live deployment, not a hypothetical.
+
+---
+
+## 16. Deployment (live)
+
+Deployed to two Cloud Run services in `us-central1`, project `our-keyword-503122-r3`:
+
+- **Frontend**: https://identifi-demo-frontend-tondoju53q-uc.a.run.app
+- **Backend**: https://identifi-demo-backend-tondoju53q-uc.a.run.app
+
+Built via `infra/setup_gcp.ps1` (one-time project/secret/IAM setup) then `infra/deploy.ps1`
+(Cloud Build → Artifact Registry → `gcloud run deploy`, backend first so its URL can be baked
+into the frontend's Next.js build — see `infra/README.md` for the full walkthrough). Both
+services run with `--max-instances=2 --min-instances=0`.
+
+### Real bugs hit getting here, and what they actually were
+
+Worth documenting precisely, since none of these were obvious from the code alone — all four
+were only found by actually deploying and reading Cloud Run logs, not by inspection:
+
+1. **`.gcloudignore` was missing entirely.** `gcloud builds submit` uploads its source directory
+   as a tarball to GCS *before* Docker ever sees it — `.dockerignore` only governs the later
+   `docker build` COPY step, not this upload. Without a `.gcloudignore`, the first backend build
+   attempted to upload **985 MiB / 35,430 files** — the entire `backend/.venv`. Added
+   `.gcloudignore` to both `backend/` and `frontend/` mirroring their `.dockerignore` files;
+   the same build dropped to 191.6 KiB / 46 files.
+2. **`/healthz` is a path Google's own front-end (GFE) reserves and intercepts** before the
+   request ever reaches the Cloud Run container — confirmed directly: `/`, `/foo`, and every
+   other undefined path correctly returned this app's own FastAPI 404, but `/healthz`
+   specifically returned Google's generic HTML 404 page instead. Renamed the health endpoint to
+   `/api/health` (`app/api/health.py`).
+3. **Cloud Run throttles CPU outside of active request handling by default.** This app's whole
+   design is fire-and-forget: `POST /api/demo/prepare` returns immediately and the actual
+   LangGraph run continues in a background `asyncio.Task` (`app/api/demo.py`). Without
+   `--no-cpu-throttling` (CPU always allocated), that background work can get starved right when
+   it needs to make the OpenAI call. Added to both `deploy.ps1` and `deploy.sh`.
+4. **The actual root cause of every "Connection error" on first deploy**: PowerShell's `|` pipe
+   operator appends a trailing newline when piping a string into a native command's stdin, so
+   `$OpenAiApiKey | gcloud secrets create $SecretName --data-file=-` in the original
+   `setup_gcp.ps1` stored the key as `sk-proj-...\r\r\n` instead of the clean value. A literal
+   CR/LF *inside* an HTTP header value is illegal, so every OpenAI request failed at the
+   transport layer with `httpcore.LocalProtocolError: Illegal header value`, surfaced up the
+   stack as a generic `openai.APIConnectionError: Connection error.` — with no server-side
+   traceback, because the `except Exception` in `_run_graph` only emitted to the SSE event bus,
+   it didn't log (also fixed — see below). Corrected the stored secret directly (fetched via
+   `gcloud secrets versions access`, trimmed, rewrote via `gcloud secrets versions add`, never
+   printed) and rewrote `setup_gcp.ps1`'s secret-creation path to use
+   `[System.IO.File]::WriteAllText` to a temp file instead of a stdin pipe, so this class of bug
+   can't recur on future key rotations.
+
+Also fixed as a direct consequence of #4 being hard to diagnose: `_run_graph`'s exception handler
+now calls `logging.getLogger(__name__).exception(...)` before emitting to the SSE bus, so a
+future run failure has a real traceback in Cloud Run logs instead of only a one-line message
+shown to the frontend.
+
+### Verified working end-to-end in production
+
+Signup → login → gated pages load → a full preset scenario run (clean_approval) completes through
+every LangGraph node → `approved` with a real core-banking account reference, all against the
+live URLs above with real OpenAI calls. Re-verified after each of the four fixes above.
+
+### The one limitation this doesn't solve
+
+Cloud Run containers have no persistent local disk across deployments — a new revision is a
+brand-new container. `app/db/seed.py` correctly excludes the `users` table from its own
+drop-and-recreate cycle (so accounts survive a container *restart*), but that protection is
+meaningless across a *redeploy*, since the whole SQLite file starts fresh on the new container.
+Confirmed directly: a test account created before a redeploy could not log in afterward. Fine for
+a demo; persisting accounts across real deploys would need a managed database (Cloud SQL, etc.)
+instead of local SQLite.
