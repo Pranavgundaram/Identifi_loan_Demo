@@ -1,0 +1,12 @@
+# `gcloud builds submit` uploads its source context as a tarball to GCS
+# *before* Docker ever sees it — .dockerignore alone doesn't apply to that
+# upload step. Without this file, gcloud would bundle node_modules/ and
+# .next/ (routinely hundreds of MB / tens of thousands of files) into the
+# source archive. Mirrors .dockerignore.
+node_modules/
+.next/
+out/
+npm-debug.log*
+.env
+.env.local
+.git/

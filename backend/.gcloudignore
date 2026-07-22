@@ -1,0 +1,16 @@
+# `gcloud builds submit` uploads its source context as a tarball to GCS
+# *before* Docker ever sees it — .dockerignore alone doesn't apply to that
+# upload step, only to the later `docker build` COPY. Without this file
+# present, gcloud fell back to bundling everything, including the ~1.1GB
+# .venv (35,000+ files) as a single source archive. Mirrors .dockerignore.
+.venv/
+__pycache__/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+tests/
+.env
+*.db
+spend_guard_state.json
+.git/

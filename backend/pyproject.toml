@@ -1,0 +1,9 @@
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+markers = [
+    "slow: real OpenAI API calls, costs money, skipped unless OPENAI_API_KEY is set",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"

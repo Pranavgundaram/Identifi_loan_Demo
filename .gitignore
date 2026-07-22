@@ -1,0 +1,37 @@
+# Python
+backend/.venv/
+backend/__pycache__/
+**/__pycache__/
+*.pyc
+backend/.pytest_cache/
+backend/*.egg-info/
+
+# Raw dataset (not redistributed - see docs/PLAN.md Section B)
+backend/app/data/loan_prediction_raw.csv
+backend/app/data/train_data.csv
+backend/app/data/test_data.csv
+
+# Mock DB (regenerated on startup)
+backend/mock_bank.db
+backend/*.db
+backend/spend_guard_state.json
+
+# Env / secrets
+.env
+backend/.env
+frontend/.env
+frontend/.env.local
+*.env.local
+
+# Node / Next.js
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/npm-debug.log*
+frontend/tsconfig.tsbuildinfo
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

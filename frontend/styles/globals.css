@@ -1,0 +1,118 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #0b0d12;
+  --bg-elevated: #0e1117;
+  --panel: #12151c;
+  --panel-hover: #161a23;
+  --border: #232733;
+  --border-strong: #2f3547;
+  --text: #e6e8ee;
+  --muted: #8b92a5;
+  --accent: #5b8cff;
+  --accent-soft: rgba(91, 140, 255, 0.12);
+
+  --good: #34d399;
+  --good-soft: rgba(52, 211, 153, 0.12);
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.12);
+  --critical: #f87171;
+  --critical-soft: rgba(248, 113, 113, 0.12);
+
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+* {
+  border-color: var(--border);
+}
+
+body {
+  background:
+    radial-gradient(1200px 600px at 15% -10%, rgba(91, 140, 255, 0.08), transparent),
+    radial-gradient(900px 500px at 100% 0%, rgba(52, 211, 153, 0.05), transparent),
+    var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+::selection {
+  background: rgba(91, 140, 255, 0.35);
+}
+
+/* Slim, dark-theme-aware scrollbars for the trace panels */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+a,
+button {
+  transition: all 0.15s var(--ease);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.35s var(--ease) both;
+}
+
+@keyframes softPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(91, 140, 255, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(91, 140, 255, 0);
+  }
+}
+
+.animate-soft-pulse {
+  animation: softPulse 1.8s var(--ease) infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.animate-shimmer {
+  background: linear-gradient(
+    100deg,
+    var(--panel) 30%,
+    var(--panel-hover) 50%,
+    var(--panel) 70%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s ease-in-out infinite;
+}
